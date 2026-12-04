@@ -1,8 +1,12 @@
 const STORAGE_KEYS = {
   engine: "th_mm_engine",
-  apiKey: "th_mm_gemini_key",
+  claudeKey: "th_mm_claude_key",
+  claudeModel: "th_mm_claude_model",
+  geminiKey: "th_mm_gemini_key",
+  tone: "th_mm_tone",
   typoFix: "th_mm_typo_fix",
   autoTranslate: "th_mm_auto_translate",
+  autoVerify: "th_mm_auto_verify",
   history: "th_mm_history"
 };
 
@@ -13,98 +17,9 @@ function detectLanguage(text) {
   return thaiCount >= myanmarCount ? "th" : "my";
 }
 
-function normalizeThaiChat(text) {
+function applyRegexRules(text, rules) {
   let result = text;
   const changes = [];
-
-  const rules = [
-    {
-      pattern: /ไม่ยาก(?=\s*(?:ให้|ไห้|คิด|คุย|รู้|ถาม|แน่ใจ|นอน|ไป|มา|ทำ|อยู่|เป็น|ได้|เจอ|เห็น|รัก|ชอบ|สน|ยุ่ง|หยุ้ง))/g,
-      replace: "ไม่อยาก",
-      label: "ไม่ยาก → ไม่อยาก"
-    },
-    {
-      pattern: /(^|[\s\u0E00-\u0E7F])(?<!ไม่)(?<!อ)ยาก(?=\s*(?:ให้|ไห้|แน่ใจ|รู้|คุย|ถาม|จะ|ได้|นอน|เจอ))/g,
-      replace: "$1อยาก",
-      label: "ยาก → อยาก"
-    },
-    {
-      pattern: /ก็ย่า/g,
-      replace: "ก็อย่า",
-      label: "ก็ย่า → ก็อย่า"
-    },
-    {
-      pattern: /(?<!คุณ)(?<!ปู่)(?<!อ)ย่า(?=(?:นอน|คิด|ไป|มา|ทำ|คุย|ลืม|โกรธ|งอน|พึ่ง|เพิ่ง|หาย))/g,
-      replace: "อย่า",
-      label: "ย่า → อย่า"
-    },
-    {
-      pattern: /(?<!ร้อง)ไห้/g,
-      replace: "ให้",
-      label: "ไห้ → ให้"
-    },
-    {
-      pattern: /หยุ้ง/g,
-      replace: "ยุ่ง",
-      label: "หยุ้ง → ยุ่ง"
-    },
-    {
-      pattern: /มั้ย/g,
-      replace: "ไหม",
-      label: "มั้ย → ไหม"
-    },
-    {
-      pattern: /เทอ/g,
-      replace: "เธอ",
-      label: "เทอ → เธอ"
-    },
-    {
-      pattern: /คุน/g,
-      replace: "คุณ",
-      label: "คุน → คุณ"
-    },
-    {
-      pattern: /ก้อ/g,
-      replace: "ก็",
-      label: "ก้อ → ก็"
-    },
-    {
-      pattern: /จิง/g,
-      replace: "จริง",
-      label: "จิง → จริง"
-    },
-    {
-      pattern: /แร้ว/g,
-      replace: "แล้ว",
-      label: "แร้ว → แล้ว"
-    },
-    {
-      pattern: /เรย/g,
-      replace: "เลย",
-      label: "เรย → เลย"
-    },
-    {
-      pattern: /เปน/g,
-      replace: "เป็น",
-      label: "เปน → เป็น"
-    },
-    {
-      pattern: /เด่ว/g,
-      replace: "เดี๋ยว",
-      label: "เด่ว → เดี๋ยว"
-    },
-    {
-      pattern: /ม่าย/g,
-      replace: "ไม่",
-      label: "ม่าย → ไม่"
-    },
-    {
-      pattern: /ป่าว/g,
-      replace: "หรือเปล่า",
-      label: "ป่าว → หรือเปล่า"
-    }
-  ];
-
   for (const rule of rules) {
     const next = result.replace(rule.pattern, rule.replace);
     if (next !== result) {
@@ -112,12 +27,105 @@ function normalizeThaiChat(text) {
       changes.push(rule.label);
     }
   }
+  return { normalized: result, changed: result !== text, changes };
+}
 
-  return {
-    normalized: result,
-    changed: result !== text,
-    changes
+function normalizeThaiChat(text) {
+  const rules = [
+    {
+      pattern: /ไม่ยาก(?=\s*(?:ให้|ไห้|คิด|คุย|รู้|ถาม|แน่ใจ|นอน|ไป|มา|ทำ|อยู่|เป็น|ได้|เจอ|เห็น|รัก|ชอบ|สน|ยุ่ง|หยุ้ง))/g,
+      replace: "ไม่อยาก",
+      label: "ไม่ยาก→ไม่อยาก"
+    },
+    {
+      pattern: /(^|[\s\u0E00-\u0E7F])(?<!ไม่)(?<!อ)ยาก(?=\s*(?:ให้|ไห้|แน่ใจ|รู้|คุย|ถาม|จะ|ได้|นอน|เจอ))/g,
+      replace: "$1อยาก",
+      label: "ยาก→อยาก"
+    },
+    { pattern: /ก็ย่า/g, replace: "ก็อย่า", label: "ก็ย่า→ก็อย่า" },
+    {
+      pattern: /(?<!คุณ)(?<!ปู่)(?<!อ)ย่า(?=(?:นอน|คิด|ไป|มา|ทำ|คุย|ลืม|โกรธ|งอน|พึ่ง|เพิ่ง|หาย))/g,
+      replace: "อย่า",
+      label: "ย่า→อย่า"
+    },
+    { pattern: /(?<!ร้อง)ไห้/g, replace: "ให้", label: "ไห้→ให้" },
+    { pattern: /หยุ้ง/g, replace: "ยุ่ง", label: "หยุ้ง→ยุ่ง" },
+    { pattern: /มั้ย/g, replace: "ไหม", label: "มั้ย→ไหม" },
+    { pattern: /เทอ/g, replace: "เธอ", label: "เทอ→เธอ" },
+    { pattern: /คุน/g, replace: "คุณ", label: "คุน→คุณ" },
+    { pattern: /ก้อ/g, replace: "ก็", label: "ก้อ→ก็" },
+    { pattern: /จิง/g, replace: "จริง", label: "จิง→จริง" },
+    { pattern: /แร้ว/g, replace: "แล้ว", label: "แร้ว→แล้ว" },
+    { pattern: /เรย/g, replace: "เลย", label: "เรย→เลย" },
+    { pattern: /เปน/g, replace: "เป็น", label: "เปน→เป็น" },
+    { pattern: /เด่ว/g, replace: "เดี๋ยว", label: "เด่ว→เดี๋ยว" },
+    { pattern: /ม่าย/g, replace: "ไม่", label: "ม่าย→ไม่" },
+    { pattern: /ป่าว/g, replace: "หรือเปล่า", label: "ป่าว→หรือเปล่า" }
+  ];
+  return applyRegexRules(text, rules);
+}
+
+function normalizeBurmeseChat(text) {
+  const rules = [
+    { pattern: /ထိုင်(စာ|ဘာသာ|စကား|လို|လူ)/g, replace: "ထိုင်း$1", label: "ထိုင်→ထိုင်း" },
+    { pattern: /ပြီတော့/g, replace: "ပြီးတော့", label: "ပြီတော့→ပြီးတော့" },
+    { pattern: /ပြီရင်/g, replace: "ပြီးရင်", label: "ပြီရင်→ပြီးရင်" },
+    { pattern: /ပြီပြီ/g, replace: "ပြီးပြီ", label: "ပြီပြီ→ပြီးပြီ" },
+    {
+      pattern: /(ပြောပြ|ပြော|လုပ်|ပြန်|ထုတ်|ပို့|ရေး|ရှင်းပြ|ကူညီ|ဝယ်|ယူ|ဖတ်|ကြည့်|စစ်|ပြင်|ဖွင့်|ပိတ်|ချစ်|မေး)ပေ(?=\s|$|[။၊?!]|ပါ|မယ်|နော်|လို့|လို|တယ်|ပြီ|ဦး)/g,
+      replace: "$1ပေး",
+      label: "ပေ→ပေး"
+    },
+    { pattern: /ပေးလို(?=ရ|ဖြစ်)/g, replace: "ပေးလို့", label: "လို→လို့" },
+    {
+      pattern: /(မ[\u1000-\u109F]{1,12})ဘူ(?=\s|$|[။၊?!]|နော်|လား|လို့)/g,
+      replace: "$1ဘူး",
+      label: "ဘူ→ဘူး"
+    },
+    {
+      pattern: /(ရနိုင်မ|ရမ|ဟုတ်|သိ|ရှိ|လာမ|သွားမ|စားမ|အိပ်မ|ချစ်|ပြောမ|လုပ်မ|ဖြစ်မ|ပြီးပြီ|နားလည်)လာ(?=\s|$|[။၊?!])/g,
+      replace: "$1လား",
+      label: "လာ→လား"
+    },
+    { pattern: /ဘာလို(?=\s|လဲ|လုပ်|ဖြစ်|နေ|ပြော|မ|ငို|ရယ်|သွား|လာ)/g, replace: "ဘာလို့", label: "ဘာလို→ဘာလို့" },
+    { pattern: /အရေကြီး/g, replace: "အရေးကြီး", label: "အရေကြီး→အရေးကြီး" },
+    { pattern: /အတိုင်(?=\s|ပဲ|ဘဲ)/g, replace: "အတိုင်း", label: "အတိုင်→အတိုင်း" },
+    { pattern: /(^|\s)နိ(?=\s|က|ကို|နဲ့|မှာ|ရဲ့|လည်း)/g, replace: "$1နင်", label: "နိ→နင်" }
+  ];
+  return applyRegexRules(text, rules);
+}
+
+function buildAiPrompts(src, tgt, tone) {
+  const toneGuides = {
+    romantic:
+      tgt === "th"
+        ? "Use warm, natural romantic/close partner spoken Thai (e.g. เธอ/เรา or เค้า/ตัวเอง, soft particles like นะ/นะที่รัก/สิ). Match the intimacy of the Burmese message."
+        : "Use warm, natural close/partner spoken Burmese (e.g. နင်/ငါ or မင်း/ကိုယ် depending on context).",
+    casual:
+      tgt === "th"
+        ? "Use natural everyday spoken chat Thai between friends/peers (informal, smooth, never robotic textbook phrasing)."
+        : "Use natural everyday spoken Burmese (စကားပြောပုံစံ).",
+    polite:
+      tgt === "th"
+        ? "Use polite, respectful spoken Thai (e.g. คุณ/ผม/ฉัน with ครับ/ค่ะ appropriately)."
+        : "Use polite, respectful Burmese (ကျွန်တော်/ကျွန်မ/ရှင်/ခင်ဗျာ)."
   };
+
+  const systemPrompt =
+    "You are an expert bilingual translator specializing in colloquial spoken and chat Thai and Burmese (Myanmar). " +
+    "Always translate meaning, emotion, and intent accurately rather than translating word-by-word.\n" +
+    "- When source is Burmese: understand spoken Burmese SOV grammar, sentence-final particles (တယ်/ပြီ/လား/မလား/နော်/ပါ/ပေး/ဦး/ဘူး/လို့), dropped subjects, and common mobile typing omissions/typos " +
+    "(such as ပေ→ပေး, ပြီ→ပြီး, ဘူ→ဘူး, ထိုင်→ထိုင်း, နိ→နင်, မလာ→မလား, ဘာလို→ဘာလို့, အရေကြီး→အရေးကြီး, ဖုန်→ဖုန်း). " +
+    "Produce natural idiomatic Thai that a real Thai native speaker would text.\n" +
+    "- When source is Thai: understand Thai chat slang and typos (such as ย่า→อย่า, ยาก→อยาก, ไห้→ให้, หยุ้ง→ยุ่ง, มั้ย→ไหม, จิง→จริง, แร้ว→แล้ว, เรย→เลย, เทอ→เธอ, ป่าว→หรือเปล่า) and relationship context.\n" +
+    `- Style requirement: ${toneGuides[tone] || toneGuides.romantic}\n` +
+    "- Output ONLY the translated text. Do not include quotes, romanization, explanations, or notes.";
+
+  const srcName = src === "th" ? "Thai" : "Burmese (Myanmar)";
+  const tgtName = tgt === "th" ? "Thai" : "Burmese (Myanmar)";
+  const userPrompt = `Translate from ${srcName} to ${tgtName}:\n\n${"{{TEXT}}"}`;
+
+  return { systemPrompt, userPrompt };
 }
 
 async function translateViaGoogle(text, src, tgt) {
@@ -126,9 +134,7 @@ async function translateViaGoogle(text, src, tgt) {
     `&sl=${encodeURIComponent(src)}&tl=${encodeURIComponent(tgt)}&dt=t&q=${encodeURIComponent(text)}`;
 
   const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`Google HTTP ${res.status}`);
-  }
+  if (!res.ok) throw new Error(`Google HTTP ${res.status}`);
   const data = await res.json();
   if (!Array.isArray(data) || !Array.isArray(data[0])) {
     throw new Error("Unexpected Google response");
@@ -142,28 +148,74 @@ async function translateViaMyMemory(text, src, tgt) {
     `&langpair=${encodeURIComponent(`${src}|${tgt}`)}`;
 
   const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`MyMemory HTTP ${res.status}`);
-  }
+  if (!res.ok) throw new Error(`MyMemory HTTP ${res.status}`);
   const data = await res.json();
   const translated = data && data.responseData && data.responseData.translatedText;
-  if (!translated) {
-    throw new Error("Empty MyMemory response");
-  }
+  if (!translated) throw new Error("Empty MyMemory response");
   return translated.trim();
 }
 
-async function translateViaGemini(text, src, tgt, apiKey) {
-  const srcName = src === "th" ? "Thai" : "Burmese (Myanmar)";
-  const tgtName = tgt === "th" ? "Thai" : "Burmese (Myanmar)";
+async function translateViaClaude(text, src, tgt, tone, apiKey, preferredModel) {
+  const { systemPrompt, userPrompt } = buildAiPrompts(src, tgt, tone);
+  const contentText = userPrompt.replace("{{TEXT}}", text);
 
-  const prompt =
-    `Translate the following ${srcName} message into natural ${tgtName}. ` +
-    "Understand casual chat slang, abbreviations, and common typing mistakes " +
-    "(such as ย่า->อย่า, ยาก->อยาก, ไห้->ให้, หยุ้ง->ยุ่ง). " +
-    "Output ONLY the translated text without quotes, pronunciation, or explanation.\n\n" +
-    text;
+  const candidates = [
+    preferredModel,
+    "claude-sonnet-4-5-20250929",
+    "claude-haiku-4-5-20251001",
+    "claude-sonnet-4-20250514"
+  ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
 
+  let lastError = null;
+  for (const model of candidates) {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 1024,
+        temperature: 0.2,
+        system: systemPrompt,
+        messages: [{ role: "user", content: contentText }]
+      })
+    });
+
+    if (!res.ok) {
+      let msg = `Claude HTTP ${res.status}`;
+      try {
+        const errData = await res.json();
+        if (errData && errData.error && errData.error.message) {
+          msg = errData.error.message;
+        }
+      } catch (_) {}
+      lastError = new Error(msg);
+      if (res.status === 404) continue;
+      throw lastError;
+    }
+
+    const data = await res.json();
+    const out =
+      data &&
+      Array.isArray(data.content) &&
+      data.content.find((b) => b && b.type === "text" && b.text);
+
+    if (out && out.text) {
+      return { text: out.text.trim(), model };
+    }
+    lastError = new Error("Claude returned empty text");
+  }
+
+  throw lastError || new Error("Claude request failed");
+}
+
+async function translateViaGemini(text, src, tgt, tone, apiKey) {
+  const { systemPrompt, userPrompt } = buildAiPrompts(src, tgt, tone);
+  const fullPrompt = `${systemPrompt}\n\n${userPrompt.replace("{{TEXT}}", text)}`;
   const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
   let lastError = null;
 
@@ -173,7 +225,7 @@ async function translateViaGemini(text, src, tgt, apiKey) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
+        contents: [{ parts: [{ text: fullPrompt }] }],
         generationConfig: { temperature: 0.2 }
       })
     });
@@ -213,15 +265,23 @@ async function translateViaGemini(text, src, tgt, apiKey) {
 function initApp() {
   const els = {
     engineStatus: document.getElementById("engineStatus"),
+    aiTipBanner: document.getElementById("aiTipBanner"),
+    openSettingsQuickBtn: document.getElementById("openSettingsQuickBtn"),
     settingsToggleBtn: document.getElementById("settingsToggleBtn"),
     settingsPanel: document.getElementById("settingsPanel"),
     closeSettingsBtn: document.getElementById("closeSettingsBtn"),
     engineSelector: document.getElementById("engineSelector"),
+    claudeApiKey: document.getElementById("claudeApiKey"),
+    claudeModel: document.getElementById("claudeModel"),
+    toggleClaudeKeyBtn: document.getElementById("toggleClaudeKeyBtn"),
+    saveClaudeKeyBtn: document.getElementById("saveClaudeKeyBtn"),
     geminiApiKey: document.getElementById("geminiApiKey"),
-    toggleKeyVisBtn: document.getElementById("toggleKeyVisBtn"),
-    saveSettingsBtn: document.getElementById("saveSettingsBtn"),
+    toggleGeminiKeyBtn: document.getElementById("toggleGeminiKeyBtn"),
+    saveGeminiKeyBtn: document.getElementById("saveGeminiKeyBtn"),
     typoFixToggle: document.getElementById("typoFixToggle"),
     autoTranslateToggle: document.getElementById("autoTranslateToggle"),
+    autoVerifyToggle: document.getElementById("autoVerifyToggle"),
+    toneSelector: document.getElementById("toneSelector"),
     sourceLang: document.getElementById("sourceLang"),
     targetLang: document.getElementById("targetLang"),
     swapBtn: document.getElementById("swapBtn"),
@@ -232,6 +292,9 @@ function initApp() {
     clearBtn: document.getElementById("clearBtn"),
     translateBtn: document.getElementById("translateBtn"),
     outputText: document.getElementById("outputText"),
+    verifyBox: document.getElementById("verifyBox"),
+    verifyText: document.getElementById("verifyText"),
+    verifyBtn: document.getElementById("verifyBtn"),
     resultMeta: document.getElementById("resultMeta"),
     speakBtn: document.getElementById("speakBtn"),
     copyBtn: document.getElementById("copyBtn"),
@@ -244,12 +307,17 @@ function initApp() {
 
   let state = {
     engine: localStorage.getItem(STORAGE_KEYS.engine) || "free",
-    apiKey: localStorage.getItem(STORAGE_KEYS.apiKey) || "",
+    claudeKey: localStorage.getItem(STORAGE_KEYS.claudeKey) || "",
+    claudeModel: localStorage.getItem(STORAGE_KEYS.claudeModel) || "claude-sonnet-4-5-20250929",
+    geminiKey: localStorage.getItem(STORAGE_KEYS.geminiKey) || "",
+    tone: localStorage.getItem(STORAGE_KEYS.tone) || "romantic",
     typoFix: localStorage.getItem(STORAGE_KEYS.typoFix) !== "false",
     autoTranslate: localStorage.getItem(STORAGE_KEYS.autoTranslate) !== "false",
+    autoVerify: localStorage.getItem(STORAGE_KEYS.autoVerify) === "true",
     history: loadHistory(),
     lastOutput: "",
-    lastTargetLang: "my",
+    lastSourceLang: "my",
+    lastTargetLang: "th",
     debounceTimer: null,
     toastTimer: null,
     activeRequestId: 0
@@ -276,20 +344,35 @@ function initApp() {
     els.toast.classList.add("show");
     state.toastTimer = setTimeout(() => {
       els.toast.classList.remove("show");
-    }, 2400);
+    }, 2600);
   }
 
   function syncSettingsUI() {
-    els.geminiApiKey.value = state.apiKey;
+    els.claudeApiKey.value = state.claudeKey;
+    els.claudeModel.value = state.claudeModel;
+    els.geminiApiKey.value = state.geminiKey;
     els.typoFixToggle.checked = state.typoFix;
     els.autoTranslateToggle.checked = state.autoTranslate;
+    els.autoVerifyToggle.checked = state.autoVerify;
 
     els.engineSelector.querySelectorAll(".seg-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.engine === state.engine);
     });
+    els.toneSelector.querySelectorAll(".tone-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.tone === state.tone);
+    });
 
-    if (state.engine === "gemini") {
-      els.engineStatus.textContent = state.apiKey
+    const activeEngineHasKey =
+      (state.engine === "claude" && Boolean(state.claudeKey)) ||
+      (state.engine === "gemini" && Boolean(state.geminiKey));
+    els.aiTipBanner.classList.toggle("hidden", activeEngineHasKey);
+
+    if (state.engine === "claude") {
+      els.engineStatus.textContent = state.claudeKey
+        ? "Claude AI (အတိအကျဆုံး စနစ်)"
+        : "Claude AI (API Key ထည့်ရန်လို)";
+    } else if (state.engine === "gemini") {
+      els.engineStatus.textContent = state.geminiKey
         ? "Gemini AI (တိကျစနစ်)"
         : "Gemini AI (API Key ထည့်ရန်လို)";
     } else {
@@ -329,7 +412,7 @@ function initApp() {
         els.targetLang.value = item.tgt;
         els.sourceText.value = item.source;
         updateCharCount();
-        setOutput(item.translated, item.tgt, "မှတ်တမ်းမှ ပြန်ဖော်ပြထားသည်");
+        setOutput(item.translated, item.src, item.tgt, "မှတ်တမ်းမှ ပြန်ဖော်ပြထားသည်");
       });
 
       const delBtn = document.createElement("button");
@@ -353,20 +436,21 @@ function initApp() {
     const existingIdx = state.history.findIndex(
       (h) => h.source === source && h.src === src && h.tgt === tgt
     );
-    if (existingIdx !== -1) {
-      state.history.splice(existingIdx, 1);
-    }
+    if (existingIdx !== -1) state.history.splice(existingIdx, 1);
     state.history.unshift({ src, tgt, source, translated, at: Date.now() });
     state.history = state.history.slice(0, 30);
     saveHistory();
     renderHistory();
   }
 
-  function setOutput(text, targetLang, meta) {
+  function setOutput(text, srcLang, targetLang, meta) {
     state.lastOutput = text;
+    state.lastSourceLang = srcLang;
     state.lastTargetLang = targetLang;
     els.outputText.textContent = text;
     els.resultMeta.textContent = meta || "";
+    els.verifyBox.classList.add("hidden");
+    els.verifyText.textContent = "";
   }
 
   function resetOutput() {
@@ -375,11 +459,12 @@ function initApp() {
     els.resultMeta.textContent = "";
     els.typoNotice.classList.add("hidden");
     els.typoNotice.textContent = "";
+    els.verifyBox.classList.add("hidden");
+    els.verifyText.textContent = "";
   }
 
   function updateCharCount() {
-    const len = els.sourceText.value.length;
-    els.charCount.textContent = `${len} လုံး`;
+    els.charCount.textContent = `${els.sourceText.value.length} လုံး`;
   }
 
   function resolveDirection(text) {
@@ -388,7 +473,7 @@ function initApp() {
 
     if (src === "auto") {
       const detected = detectLanguage(text);
-      src = detected || "th";
+      src = detected || "my";
       tgt = src === "th" ? "my" : "th";
       els.targetLang.value = tgt;
     } else if (src === tgt) {
@@ -396,6 +481,52 @@ function initApp() {
       els.targetLang.value = tgt;
     }
     return { src, tgt };
+  }
+
+  async function callActiveEngine(rawText, src, tgt) {
+    if (state.engine === "claude") {
+      const res = await translateViaClaude(rawText, src, tgt, state.tone, state.claudeKey, state.claudeModel);
+      return { text: res.text, meta: `Claude AI (${res.model})` };
+    }
+    if (state.engine === "gemini") {
+      const res = await translateViaGemini(rawText, src, tgt, state.tone, state.geminiKey);
+      return { text: res.text, meta: `Gemini AI (${res.model})` };
+    }
+
+    let textToSend = rawText;
+    if (state.typoFix) {
+      const norm = src === "th" ? normalizeThaiChat(rawText) : normalizeBurmeseChat(rawText);
+      if (norm.changed) textToSend = norm.normalized;
+    }
+
+    try {
+      const text = await translateViaGoogle(textToSend, src, tgt);
+      return { text, meta: "Free Translate (Google)" };
+    } catch (_) {
+      const text = await translateViaMyMemory(textToSend, src, tgt);
+      return { text, meta: "Free Translate (MyMemory Backup)" };
+    }
+  }
+
+  async function runVerify() {
+    if (!state.lastOutput) {
+      showToast("ပြန်စစ်စရာ ဘာသာပြန်ရလဒ် မရှိသေးပါ", true);
+      return;
+    }
+    els.verifyBtn.disabled = true;
+    els.verifyBtn.textContent = "စစ်နေသည်...";
+    els.verifyBox.classList.remove("hidden");
+    els.verifyText.textContent = "ပြန်စစ်နေပါသည်...";
+
+    try {
+      const back = await callActiveEngine(state.lastOutput, state.lastTargetLang, state.lastSourceLang);
+      els.verifyText.textContent = back.text;
+    } catch (err) {
+      els.verifyText.textContent = `ပြန်စစ်မရပါ (${err.message})`;
+    } finally {
+      els.verifyBtn.disabled = false;
+      els.verifyBtn.textContent = "🔍 ပြန်စစ်";
+    }
   }
 
   async function runTranslate() {
@@ -408,22 +539,25 @@ function initApp() {
     const requestId = ++state.activeRequestId;
     const { src, tgt } = resolveDirection(rawText);
 
-    let textToTranslate = rawText;
     els.typoNotice.classList.add("hidden");
     els.typoNotice.textContent = "";
 
-    if (src === "th" && state.typoFix && state.engine === "free") {
-      const norm = normalizeThaiChat(rawText);
+    if (state.engine === "free" && state.typoFix) {
+      const norm = src === "th" ? normalizeThaiChat(rawText) : normalizeBurmeseChat(rawText);
       if (norm.changed) {
-        textToTranslate = norm.normalized;
         els.typoNotice.textContent = `စာရိုက်မှား ပြင်ဆင်ပြီး: ${norm.changes.join(", ")}`;
         els.typoNotice.classList.remove("hidden");
       }
     }
 
-    if (state.engine === "gemini" && !state.apiKey) {
+    if (state.engine === "claude" && !state.claudeKey) {
       els.settingsPanel.classList.remove("hidden");
-      showToast("Gemini API Key ထည့်ပေးပါ (သို့မဟုတ် Free Translate ကိုရွေးပါ)", true);
+      showToast("Claude API Key ထည့်ပေးပါ (သို့မဟုတ် Gemini/Free ကိုရွေးပါ)", true);
+      return;
+    }
+    if (state.engine === "gemini" && !state.geminiKey) {
+      els.settingsPanel.classList.remove("hidden");
+      showToast("Gemini API Key ထည့်ပေးပါ (သို့မဟုတ် Claude/Free ကိုရွေးပါ)", true);
       return;
     }
 
@@ -432,31 +566,21 @@ function initApp() {
     els.resultMeta.textContent = "ခဏစောင့်ပါ...";
 
     try {
-      let translated = "";
-      let meta = "";
-
-      if (state.engine === "gemini") {
-        const res = await translateViaGemini(rawText, src, tgt, state.apiKey);
-        translated = res.text;
-        meta = `Gemini AI (${res.model})`;
-      } else {
-        try {
-          translated = await translateViaGoogle(textToTranslate, src, tgt);
-          meta = "Free Translate (Google)";
-        } catch (googleErr) {
-          translated = await translateViaMyMemory(textToTranslate, src, tgt);
-          meta = "Free Translate (MyMemory Backup)";
-        }
-      }
-
+      const res = await callActiveEngine(rawText, src, tgt);
       if (requestId !== state.activeRequestId) return;
+      if (!res.text) throw new Error("ဘာသာပြန်ရလဒ် မရရှိပါ");
 
-      if (!translated) {
-        throw new Error("ဘာသာပြန်ရလဒ် မရရှိပါ");
+      setOutput(
+        res.text,
+        src,
+        tgt,
+        `${src === "th" ? "ထိုင်း" : "မြန်မာ"} → ${tgt === "th" ? "ထိုင်း" : "မြန်မာ"} · ${res.meta}`
+      );
+      addHistoryItem(src, tgt, rawText, res.text);
+
+      if (state.autoVerify) {
+        await runVerify();
       }
-
-      setOutput(translated, tgt, `${src === "th" ? "ထိုင်း" : "မြန်မာ"} → ${tgt === "th" ? "ထိုင်း" : "မြန်မာ"} · ${meta}`);
-      addHistoryItem(src, tgt, rawText, translated);
     } catch (err) {
       if (requestId !== state.activeRequestId) return;
       showToast(`အမှားဖြစ်နေပါသည်: ${err.message}`, true);
@@ -469,9 +593,21 @@ function initApp() {
     }
   }
 
-  // Event listeners
+  function wireSecretToggle(btn, input) {
+    btn.addEventListener("click", () => {
+      const isPwd = input.type === "password";
+      input.type = isPwd ? "text" : "password";
+      btn.textContent = isPwd ? "ဖွက်" : "ပြ";
+    });
+  }
+
   els.settingsToggleBtn.addEventListener("click", () => {
     els.settingsPanel.classList.toggle("hidden");
+  });
+
+  els.openSettingsQuickBtn.addEventListener("click", () => {
+    els.settingsPanel.classList.remove("hidden");
+    els.settingsPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
 
   els.closeSettingsBtn.addEventListener("click", () => {
@@ -483,25 +619,55 @@ function initApp() {
       state.engine = btn.dataset.engine;
       localStorage.setItem(STORAGE_KEYS.engine, state.engine);
       syncSettingsUI();
-      showToast(state.engine === "gemini" ? "Gemini AI စနစ်သို့ ပြောင်းပြီးပါပြီ" : "Free Translate စနစ်သို့ ပြောင်းပြီးပါပြီ");
+      const labels = {
+        claude: "Claude AI စနစ်သို့ ပြောင်းပြီးပါပြီ",
+        gemini: "Gemini AI စနစ်သို့ ပြောင်းပြီးပါပြီ",
+        free: "Free Translate စနစ်သို့ ပြောင်းပြီးပါပြီ"
+      };
+      showToast(labels[state.engine] || "ပြောင်းပြီးပါပြီ");
+      if (els.sourceText.value.trim()) runTranslate();
     });
   });
 
-  els.toggleKeyVisBtn.addEventListener("click", () => {
-    const isPwd = els.geminiApiKey.type === "password";
-    els.geminiApiKey.type = isPwd ? "text" : "password";
-    els.toggleKeyVisBtn.textContent = isPwd ? "ဖွက်" : "ပြ";
+  els.toneSelector.querySelectorAll(".tone-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.tone = btn.dataset.tone;
+      localStorage.setItem(STORAGE_KEYS.tone, state.tone);
+      syncSettingsUI();
+      if (els.sourceText.value.trim()) runTranslate();
+    });
   });
 
-  els.saveSettingsBtn.addEventListener("click", () => {
-    state.apiKey = els.geminiApiKey.value.trim();
-    localStorage.setItem(STORAGE_KEYS.apiKey, state.apiKey);
-    if (state.apiKey) {
+  wireSecretToggle(els.toggleClaudeKeyBtn, els.claudeApiKey);
+  wireSecretToggle(els.toggleGeminiKeyBtn, els.geminiApiKey);
+
+  els.claudeModel.addEventListener("change", () => {
+    state.claudeModel = els.claudeModel.value;
+    localStorage.setItem(STORAGE_KEYS.claudeModel, state.claudeModel);
+  });
+
+  els.saveClaudeKeyBtn.addEventListener("click", () => {
+    state.claudeKey = els.claudeApiKey.value.trim();
+    state.claudeModel = els.claudeModel.value;
+    localStorage.setItem(STORAGE_KEYS.claudeKey, state.claudeKey);
+    localStorage.setItem(STORAGE_KEYS.claudeModel, state.claudeModel);
+    if (state.claudeKey) {
+      state.engine = "claude";
+      localStorage.setItem(STORAGE_KEYS.engine, "claude");
+    }
+    syncSettingsUI();
+    showToast("Claude API Key သိမ်းဆည်းပြီးပါပြီ");
+  });
+
+  els.saveGeminiKeyBtn.addEventListener("click", () => {
+    state.geminiKey = els.geminiApiKey.value.trim();
+    localStorage.setItem(STORAGE_KEYS.geminiKey, state.geminiKey);
+    if (state.geminiKey) {
       state.engine = "gemini";
       localStorage.setItem(STORAGE_KEYS.engine, "gemini");
     }
     syncSettingsUI();
-    showToast("ဆက်တင် သိမ်းဆည်းပြီးပါပြီ");
+    showToast("Gemini API Key သိမ်းဆည်းပြီးပါပြီ");
   });
 
   els.typoFixToggle.addEventListener("change", () => {
@@ -513,6 +679,11 @@ function initApp() {
   els.autoTranslateToggle.addEventListener("change", () => {
     state.autoTranslate = els.autoTranslateToggle.checked;
     localStorage.setItem(STORAGE_KEYS.autoTranslate, String(state.autoTranslate));
+  });
+
+  els.autoVerifyToggle.addEventListener("change", () => {
+    state.autoVerify = els.autoVerifyToggle.checked;
+    localStorage.setItem(STORAGE_KEYS.autoVerify, String(state.autoVerify));
   });
 
   els.sourceLang.addEventListener("change", () => {
@@ -534,7 +705,7 @@ function initApp() {
     const prevSource = els.sourceLang.value;
 
     if (prevSource === "auto") {
-      const detected = detectLanguage(els.sourceText.value) || "th";
+      const detected = detectLanguage(els.sourceText.value) || "my";
       els.sourceLang.value = detected === "th" ? "my" : "th";
       els.targetLang.value = detected;
     } else {
@@ -572,6 +743,8 @@ function initApp() {
     clearTimeout(state.debounceTimer);
     runTranslate();
   });
+
+  els.verifyBtn.addEventListener("click", runVerify);
 
   els.pasteBtn.addEventListener("click", async () => {
     try {
@@ -668,5 +841,10 @@ if (typeof document !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { detectLanguage, normalizeThaiChat };
+  module.exports = {
+    detectLanguage,
+    normalizeThaiChat,
+    normalizeBurmeseChat,
+    buildAiPrompts
+  };
 }
