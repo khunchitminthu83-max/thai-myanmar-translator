@@ -213,53 +213,113 @@ async function translateViaClaude(text, src, tgt, tone, apiKey, preferredModel) 
   throw lastError || new Error("Claude request failed");
 }
 
+let cachedGeminiModel = null;
+
+async function callGeminiModel(model, fullPrompt, apiKey) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey
+    },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: fullPrompt }] }],
+      generationConfig: { temperature: 0.2 }
+    })
+  });
+
+  if (!res.ok) {
+    let msg = `Gemini HTTP ${res.status}`;
+    try {
+      const errData = await res.json();
+      if (errData && errData.error && errData.error.message) {
+        msg = errData.error.message;
+      }
+    } catch (_) {}
+    const err = new Error(msg);
+    err.status = res.status;
+    throw err;
+  }
+
+  const data = await res.json();
+  const out =
+    data &&
+    data.candidates &&
+    data.candidates[0] &&
+    data.candidates[0].content &&
+    data.candidates[0].content.parts &&
+    data.candidates[0].content.parts[0] &&
+    data.candidates[0].content.parts[0].text;
+
+  if (!out) {
+    throw new Error("Gemini returned empty text");
+  }
+  return out.trim();
+}
+
+async function discoverGeminiFlashModels(apiKey) {
+  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models", {
+    headers: { "x-goog-api-key": apiKey }
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  if (!data || !Array.isArray(data.models)) return [];
+  const supported = data.models
+    .filter(
+      (m) =>
+        m &&
+        m.name &&
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes("generateContent") &&
+        /gemini/i.test(m.name)
+    )
+    .map((m) => m.name.replace(/^models\//, ""));
+
+  const flashModels = supported.filter((name) => /flash/i.test(name)).reverse();
+  const otherModels = supported.filter((name) => !/flash/i.test(name)).reverse();
+  return [...flashModels, ...otherModels];
+}
+
 async function translateViaGemini(text, src, tgt, tone, apiKey) {
   const { systemPrompt, userPrompt } = buildAiPrompts(src, tgt, tone);
   const fullPrompt = `${systemPrompt}\n\n${userPrompt.replace("{{TEXT}}", text)}`;
-  const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+  const initialModels = [
+    cachedGeminiModel,
+    "gemini-3.8-flash",
+    "gemini-3.5-flash",
+    "gemini-3.0-flash",
+    "gemini-2.5-flash"
+  ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+
   let lastError = null;
+  const isModelIssue = (err) =>
+    err.status === 404 || /no longer available|not found|deprecated|not supported/i.test(err.message);
 
-  for (const model of models) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
-      },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: fullPrompt }] }],
-        generationConfig: { temperature: 0.2 }
-      })
-    });
-
-    if (!res.ok) {
-      let msg = `Gemini HTTP ${res.status}`;
-      try {
-        const errData = await res.json();
-        if (errData && errData.error && errData.error.message) {
-          msg = errData.error.message;
-        }
-      } catch (_) {}
-      lastError = new Error(msg);
-      if (res.status === 404) continue;
-      throw lastError;
+  for (const model of initialModels) {
+    try {
+      const out = await callGeminiModel(model, fullPrompt, apiKey);
+      cachedGeminiModel = model;
+      return { text: out, model };
+    } catch (err) {
+      lastError = err;
+      if (isModelIssue(err)) continue;
+      throw err;
     }
+  }
 
-    const data = await res.json();
-    const out =
-      data &&
-      data.candidates &&
-      data.candidates[0] &&
-      data.candidates[0].content &&
-      data.candidates[0].content.parts &&
-      data.candidates[0].content.parts[0] &&
-      data.candidates[0].content.parts[0].text;
-
-    if (out) {
-      return { text: out.trim(), model };
+  const discovered = await discoverGeminiFlashModels(apiKey).catch(() => []);
+  for (const model of discovered) {
+    if (initialModels.includes(model)) continue;
+    try {
+      const out = await callGeminiModel(model, fullPrompt, apiKey);
+      cachedGeminiModel = model;
+      return { text: out, model };
+    } catch (err) {
+      lastError = err;
+      if (isModelIssue(err)) continue;
+      throw err;
     }
-    lastError = new Error("Gemini returned empty text");
   }
 
   throw lastError || new Error("Gemini request failed");
