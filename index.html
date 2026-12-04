@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ထိုင်း ↔ မြန်မာ ဘာသာပြန်</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">TH ⇄ MM</span>
+        <div>
+          <h1>ထိုင်း ↔ မြန်မာ ဘာသာပြန်</h1>
+          <p class="subtitle" id="engineStatus">Free Translate (Key မလို)</p>
+        </div>
+      </div>
+      <button type="button" class="icon-btn" id="settingsToggleBtn" aria-label="Settings" title="ဆက်တင်">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </header>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <section class="settings-panel hidden" id="settingsPanel">
+      <div class="panel-header">
+        <h2>ဘာသာပြန်စနစ် ဆက်တင်</h2>
+        <button type="button" class="text-btn" id="closeSettingsBtn">ပိတ်မယ်</button>
+      </div>
+
+      <div class="setting-group">
+        <label class="setting-label">အသုံးပြုမည့် စနစ်</label>
+        <div class="segmented" id="engineSelector">
+          <button type="button" class="seg-btn active" data-engine="free">Free Translate</button>
+          <button type="button" class="seg-btn" data-engine="gemini">Gemini AI (တိကျ)</button>
+        </div>
+        <p class="hint">Free Translate သည် API Key မလိုဘဲ အင်တာနက်ရှိရုံဖြင့် သုံးနိုင်ပါသည်။ Gemini AI သည် Chat စာရိုက်မှားနှင့် ဗန်းစကားများကို ပိုနားလည်ပါသည်။</p>
+      </div>
+
+      <div class="setting-group" id="geminiKeyGroup">
+        <label class="setting-label" for="geminiApiKey">Gemini API Key (Optional)</label>
+        <div class="input-row">
+          <input type="password" id="geminiApiKey" placeholder="AIza..." autocomplete="off" />
+          <button type="button" class="secondary-btn" id="toggleKeyVisBtn">ပြ</button>
+          <button type="button" class="primary-btn small" id="saveSettingsBtn">သိမ်းမယ်</button>
+        </div>
+        <p class="hint">Key ကို သင့်ဖုန်းထဲ (Browser LocalStorage) မှာပဲ သိမ်းထားပါမယ်။</p>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">ထိုင်း Chat စာရိုက်မှား အလိုအလျောက်ပြင်</div>
+          <div class="hint">ဥပမာ: ยาก→อยาก, ไห้→ให้, หยุ้ง→ยุ่ง, ย่า→อย่า</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="typoFixToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">စာရိုက်ပြီးတာနဲ့ အလိုအလျောက်ပြန်မယ်</div>
+          <div class="hint">ခလုတ်နှိပ်စရာမလိုဘဲ ခဏစောင့်ရုံဖြင့် ပြန်ပေးမယ်</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="autoTranslateToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </section>
+
+    <main class="translator">
+      <div class="lang-bar">
+        <select id="sourceLang" aria-label="Source Language">
+          <option value="auto">အလိုအလျောက် (Auto)</option>
+          <option value="th">ထိုင်း (ไทย)</option>
+          <option value="my">မြန်မာ</option>
+        </select>
+
+        <button type="button" class="swap-btn" id="swapBtn" title="ဘာသာစကားလဲမယ်" aria-label="Swap Languages">
+          ⇄
+        </button>
+
+        <select id="targetLang" aria-label="Target Language">
+          <option value="my">မြန်မာ</option>
+          <option value="th">ထိုင်း (ไทย)</option>
+        </select>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-label" id="sourceLabel">စာထည့်ရန် (ထိုင်း သို့မဟုတ် မြန်မာ)</span>
+          <div class="card-actions">
+            <button type="button" class="chip-btn" id="pasteBtn">Paste</button>
+            <button type="button" class="chip-btn" id="clearBtn">ရှင်းမယ်</button>
+          </div>
+        </div>
+        <textarea
+          id="sourceText"
+          rows="4"
+          placeholder="ထိုင်းစာ သို့မဟုတ် မြန်မာစာ ဒီမှာ ရိုက်ထည့် / Paste လုပ်ပါ..."
+        ></textarea>
+        <div class="typo-notice hidden" id="typoNotice"></div>
+        <div class="card-foot">
+          <span class="char-count" id="charCount">0 လုံး</span>
+          <button type="button" class="primary-btn" id="translateBtn">ဘာသာပြန်မယ်</button>
+        </div>
+      </div>
+
+      <div class="card output-card">
+        <div class="card-head">
+          <span class="card-label" id="targetLabel">ဘာသာပြန်ရလဒ်</span>
+          <div class="card-actions">
+            <button type="button" class="chip-btn" id="speakBtn" title="အသံနားထောင်မယ်">🔊 နားထောင်</button>
+            <button type="button" class="chip-btn accent" id="copyBtn">Copy ကူးမယ်</button>
+          </div>
+        </div>
+        <div class="output-box" id="outputText">
+          <span class="placeholder-text">ဘာသာပြန်ရလဒ် ဒီမှာ ပေါ်လာပါမယ်...</span>
+        </div>
+        <div class="card-foot">
+          <span class="meta-info" id="resultMeta"></span>
+        </div>
+      </div>
+    </main>
+
+    <section class="history-section">
+      <div class="history-head">
+        <h2>မကြာသေးမီ ဘာသာပြန်ထားသည်များ</h2>
+        <div class="history-actions">
+          <button type="button" class="text-btn danger" id="clearHistoryBtn">အကုန်ဖျက်</button>
+          <button type="button" class="text-btn danger hidden" id="confirmClearHistoryBtn">သေချာဖျက်မယ်</button>
+          <button type="button" class="text-btn hidden" id="cancelClearHistoryBtn">မဖျက်တော့</button>
+        </div>
+      </div>
+      <div class="history-list" id="historyList">
+        <p class="empty-history">မှတ်တမ်း မရှိသေးပါ။</p>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
